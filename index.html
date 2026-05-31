@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Juego Educativo: ¿Es un Polígono?</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            user-select: none;
+        }
+
+        body {
+            background-color: #f0f4f8;
+            color: #2c3e50;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            min-height: 100vh;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 20px;
+            max-width: 800px;
+        }
+
+        h1 {
+            color: #1a365d;
+            font-size: 2rem;
+            margin-bottom: 8px;
+        }
+
+        p.instruction {
+            color: #4a5568;
+            font-size: 1.1rem;
+            line-height: 1.5;
+        }
+
+        .main-container {
+            width: 100%;
+            max-width: 800px;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Scoreboard */
+        .scoreboard {
+            background-color: #e2e8f0;
+            padding: 15px 20px;
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            border-bottom: 2px solid #cbd5e1;
+            font-size: 1.2rem;
+            font-weight: bold;
+        }
+
+        .score-correct { color: #27ae60; }
+        .score-incorrect { color: #e53e3e; }
+
+        /* Workspace */
+        .workspace {
+            position: relative;
+            width: 100%;
+            height: 400px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background-color: #fafbfc;
+            border-bottom: 2px solid #cbd5e1;
+        }
+
+        canvas {
+            background-color: transparent;
+        }
+
+        /* Controls / Buttons */
+        .controls {
+            padding: 25px;
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            background-color: #fff;
+        }
+
+        .btn {
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: transform 0.1s, filter 0.2s;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            flex: 1;
+            max-width: 250px;
+        }
+
+        .btn:hover { filter: brightness(1.1); transform: translateY(-2px); }
+        .btn:active { transform: translateY(2px); box-shadow: 0 1px 2px rgba(0,0,0,0.1); }
+
+        .btn-polygon { background-color: #3182ce; }
+        .btn-nonpolygon { background-color: #dd6b20; }
+
+        /* Feedback Panel */
+        .feedback-panel {
+            padding: 0 20px 20px 20px;
+            text-align: center;
+            min-height: 80px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .feedback-title {
+            font-size: 1.4rem;
+            font-weight: 800;
+            margin-bottom: 5px;
+        }
+
+        .feedback-desc {
+            font-size: 1.1rem;
+            color: #4a5568;
+        }
+
+        .correct-text { color: #27ae60; }
+        .incorrect-text { color: #e53e3e; }
+        
+        .btn-next {
+            margin-top: 15px;
+            background-color: #2c3e50;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            font-size: 1rem;
+            cursor: pointer;
+            display: none;
+        }
+        .btn-next:hover { background-color: #1a252f; }
+
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>¿Es un Polígono?</h1>
+        <p class="instruction">
+            Observa la figura en la pantalla. Recuerda que un polígono es una figura <strong>plana</strong>, <strong>cerrada</strong> y formada completamente por <strong>segmentos de línea recta</strong>.
+        </p>
+    </header>
+
+    <div class="main-container">
+        
+        <div class="scoreboard">
+            <div class="score-correct">Aciertos: <span id="scoreCorrect">0</span></div>
+            <div class="score-incorrect">Fallos: <span id="scoreIncorrect">0</span></div>
+        </div>
+
+        <div class="workspace">
+            <canvas id="gameCanvas" width="600" height="400"></canvas>
+        </div>
+
+        <div class="controls" id="controlButtons">
+            <button class="btn btn-polygon" id="btnYes">✅ Es un Polígono</button>
+            <button class="btn btn-nonpolygon" id="btnNo">❌ NO es Polígono</button>
+        </div>
+
+        <div class="feedback-panel" id="feedbackPanel">
+            <div id="feedbackTitle" class="feedback-title"></div>
+            <div id="feedbackDesc" class="feedback-desc">Selecciona una opción para comenzar.</div>
+            <button class="btn-next" id="btnNext">Siguiente Figura ➡️</button>
+        </div>
+
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        let scoreCorrect = 0;
+        let scoreIncorrect = 0;
+        let isCurrentShapePolygon = true;
+        let gameActive = true;
+
+        // UI Elements
+        const feedbackTitle = document.getElementById('feedbackTitle');
+        const feedbackDesc = document.getElementById('feedbackDesc');
+        const btnNext = document.getElementById('btnNext');
+        const controlButtons = document.getElementById('controlButtons');
+
+        function drawGrid() {
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.lineWidth = 1;
+            for (let x = 0; x <= canvas.width; x += 30) {
+                ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+            }
+            for (let y = 0; y <= canvas.height; y += 30) {
+                ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+            }
+        }
+
+        function randomRange(min, max) {
+            return Math.random() * (max - min) + min;
+        }
+
+        // --- SHAPE GENERATORS ---
+
+        function drawPolygon() {
+            const cx = canvas.width / 2;
+            const cy = canvas.height / 2;
+            const sides = Math.floor(randomRange(3, 8)); // 3 a 7 lados
+            const radius = 120;
+            
+            ctx.beginPath();
+            for (let i = 0; i < sides; i++) {
+                // Agregar irregularidad
+                const angle = (i * 2 * Math.PI) / sides;
+                const r = radius + randomRange(-30, 40);
+                const x = cx + r * Math.cos(angle);
+                const y = cy + r * Math.sin(angle);
+                
+                if (i === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            }
+            ctx.closePath();
+            
+            ctx.fillStyle = 'rgba(49, 130, 206, 0.4)';
+            ctx.fill();
+            ctx.strokeStyle = '#2c3e50';
+            ctx.lineWidth = 4;
+            ctx.lineJoin = 'round';
+            ctx.stroke();
+        }
+
+        function drawNonPolygon() {
+            const cx = canvas.width / 2;
+            const cy = canvas.height / 2;
+            const type = Math.floor(randomRange(0, 3));
+            
+            ctx.strokeStyle = '#2c3e50';
+            ctx.lineWidth = 4;
+            ctx.lineJoin = 'round';
+            ctx.lineCap = 'round';
+
+            switch(type) {
+                case 0: // Figura con líneas curvas (Círculo/Elipse deforme o sector)
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, 100, 0, Math.PI * 1.5);
+                    ctx.lineTo(cx, cy);
+                    ctx.closePath();
+                    ctx.fillStyle = 'rgba(221, 107, 32, 0.4)';
+                    ctx.fill();
+                    ctx.stroke();
+                    break;
+                    
+                case 1: // Figura Abierta (No cerrada)
+                    ctx.beginPath();
+                    ctx.moveTo(cx - 100, cy - 80);
+                    ctx.lineTo(cx + 80, cy - 100);
+                    ctx.lineTo(cx + 100, cy + 80);
+                    ctx.lineTo(cx - 80, cy + 100);
+                    // NO HAY closePath() -> queda abierta
+                    ctx.stroke();
+                    break;
+
+                case 2: // Figura mixta (rectas + curva bezier)
+                    ctx.beginPath();
+                    ctx.moveTo(cx - 100, cy + 80);
+                    ctx.lineTo(cx - 100, cy - 80);
+                    ctx.lineTo(cx + 100, cy - 80);
+                    // Lado derecho curvo
+                    ctx.quadraticCurveTo(cx + 150, cy, cx + 100, cy + 80);
+                    ctx.closePath();
+                    ctx.fillStyle = 'rgba(221, 107, 32, 0.4)';
+                    ctx.fill();
+                    ctx.stroke();
+                    break;
+            }
+        }
+
+        function generateNextShape() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            drawGrid();
+            
+            // 50% probabilidad de polígono o no polígono
+            isCurrentShapePolygon = Math.random() > 0.5;
+            
+            if (isCurrentShapePolygon) {
+                drawPolygon();
+            } else {
+                drawNonPolygon();
+            }
+
+            // Reset UI
+            gameActive = true;
+            feedbackTitle.textContent = "";
+            feedbackDesc.textContent = "¿Qué tipo de figura es?";
+            btnNext.style.display = "none";
+            controlButtons.style.opacity = "1";
+            controlButtons.style.pointerEvents = "auto";
+        }
+
+        // --- GAME LOGIC ---
+
+        function checkAnswer(userSaysPolygon) {
+            if (!gameActive) return;
+            gameActive = false;
+
+            const isCorrect = (userSaysPolygon === isCurrentShapePolygon);
+            
+            if (isCorrect) {
+                scoreCorrect++;
+                document.getElementById('scoreCorrect').textContent = scoreCorrect;
+                feedbackTitle.textContent = "¡Correcto! 🎉";
+                feedbackTitle.className = "feedback-title correct-text";
+            } else {
+                scoreIncorrect++;
+                document.getElementById('scoreIncorrect').textContent = scoreIncorrect;
+                feedbackTitle.textContent = "¡Incorrecto! ❌";
+                feedbackTitle.className = "feedback-title incorrect-text";
+            }
+
+            // Explicación
+            if (isCurrentShapePolygon) {
+                feedbackDesc.textContent = "Es un polígono porque es una figura plana, completamente cerrada y formada únicamente por segmentos de línea recta.";
+            } else {
+                feedbackDesc.textContent = "NO es un polígono. Los polígonos no pueden tener líneas curvas, ni pueden estar abiertos (sin cerrar el perímetro).";
+            }
+
+            btnNext.style.display = "inline-block";
+            controlButtons.style.opacity = "0.5";
+            controlButtons.style.pointerEvents = "none";
+        }
+
+        // --- EVENTS ---
+        document.getElementById('btnYes').addEventListener('click', () => checkAnswer(true));
+        document.getElementById('btnNo').addEventListener('click', () => checkAnswer(false));
+        btnNext.addEventListener('click', generateNextShape);
+
+        // Start
+        generateNextShape();
+
+    </script>
+</body>
+</html>
